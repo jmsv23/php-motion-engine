@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M16 6h22l14 14v36a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="currentColor"/><path d="M38 6v14h14" fill="var(--icon-accent)"/><text x="32" y="48" font-size="15" font-family="monospace" font-weight="700" text-anchor="middle" fill="var(--icon-accent)">0101</text></svg>

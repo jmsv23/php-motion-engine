@@ -1,0 +1,12 @@
+{
+  "doc": "One big line revealed word by word with the voice. Optional kicker and an icon or image at the side. The workhorse scene for a single statement.",
+  "ground": "paper",
+  "fields": {
+    "text": { "type": "text", "required": true, "maxLength": 90 },
+    "kicker": { "type": "text", "maxLength": 40 },
+    "em": { "type": "list", "of": { "type": "text" }, "max": 3, "doc": "Words to highlight" },
+    "size": { "type": "enum", "values": ["m", "l", "xl"], "doc": "Type size; by word count when not set" },
+    "icon": { "type": "icon" },
+    "image": { "type": "image", "doc": "Replaces the icon" }
+  }
+}

@@ -4,7 +4,10 @@ https://github.com/jmsv23/php-motion-composition
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-The example in examples/composition/ bundles GSAP
-(examples/composition/page/lib/gsap.min.js), which is not covered by this license
-and is distributed under GSAP's own terms:
-https://gsap.com/standard-license
+Third-party files not covered by this license:
+
+- GSAP (resources/kit/lib/gsap.min.js, examples/composition/page/lib/gsap.min.js),
+  distributed under GSAP's own terms: https://gsap.com/standard-license
+- Poppins (resources/kit/themes/default/fonts/*.ttf), Copyright 2020 The Poppins
+  Project Authors, under the SIL Open Font License 1.1
+  (resources/kit/themes/default/fonts/OFL.txt).

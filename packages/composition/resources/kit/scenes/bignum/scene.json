@@ -1,0 +1,15 @@
+{
+  "doc": "One number shown huge: it is on screen from the start and counts up when the voice says it (cue \"value\"). Or a short text instead of a number. A label under it and an optional chip.",
+  "ground": "accent",
+  "fields": {
+    "value": { "type": "number", "doc": "The number; counts up from \"from\"" },
+    "text": { "type": "text", "maxLength": 8, "doc": "Shown instead of a number, e.g. \"#1\"" },
+    "from": { "type": "number", "default": 0 },
+    "dec": { "type": "number", "default": 0, "doc": "Decimals" },
+    "prefix": { "type": "text", "maxLength": 4, "doc": "e.g. \"$\"" },
+    "suffix": { "type": "text", "maxLength": 4, "doc": "e.g. \"%\", \"M\"" },
+    "label": { "type": "text", "maxLength": 60, "doc": "What the number is" },
+    "sub": { "type": "text", "maxLength": 40, "doc": "Chip under the label (source, period)" }
+  },
+  "cues": { "value": "the count starts", "sub": "the chip enters" }
+}

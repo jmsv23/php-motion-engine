@@ -6,7 +6,7 @@ packages, developed together here and published separately:
 | Package | What it does | Depends on |
 |---|---|---|
 | [`jmfenixdev/php-motion-engine`](packages/engine) | Renderer: a seekable HTML page in, an MP4 out. Frame-exact capture, parallel workers, H.264/AAC encode. | Chrome, ffmpeg |
-| [`jmfenixdev/php-motion-composition`](packages/composition) | Narrated videos from a composition JSON: scene timing from voice clips, cue words, music bed with ducking, WebVTT captions. | the engine, ffprobe |
+| [`jmfenixdev/php-motion-composition`](packages/composition) | Narrated videos from a composition JSON: scene timing from voice clips, cue words, music bed with ducking, WebVTT captions; a scene kit (six scene types, themes, icons, YAML video templates) so a video is just data. | the engine, ffprobe, symfony/yaml |
 
 The engine never depends on the composition package (a test enforces it), so an
 application can install only the renderer and drive its own pages. The
@@ -36,6 +36,8 @@ composer analyse          # phpstan level 8 on both
 
 vendor/bin/motion render packages/engine/examples/hello /tmp/hello.mp4
 vendor/bin/motion-compose render packages/composition/examples/composition/composition.json /tmp/c.mp4 --workers=4
+vendor/bin/motion-compose render packages/composition/examples/kit/composition.json /tmp/kit.mp4 --workers=4
+vendor/bin/motion-compose catalog                    # scene types, fields, icons
 ```
 
 Changes that touch both packages land in one commit here; releases tag both

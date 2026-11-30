@@ -1,0 +1,3 @@
+/* steps: numbered circles; the current step (data-active, set by scene.js) is accented. */
+.step-n { width: 84px; height: 84px; border-radius: 50%; background: var(--ink); color: var(--white); font-family: var(--display); font-weight: var(--wd); font-size: 46px; display: flex; align-items: center; justify-content: center; flex: none; }
+.step[data-active="1"] .step-n { background: var(--accent-1); }

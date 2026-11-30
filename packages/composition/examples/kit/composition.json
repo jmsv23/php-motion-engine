@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schema/composition.schema.json",
+  "version": 1,
+  "template": "explainer.yml",
+  "scenes": [
+    {
+      "id": "intro",
+      "narration": "This video was rendered by PHP, one frame at a time.",
+      "audio": "../composition/audio/01-title.m4a",
+      "fields": { "n": "01", "kicker": "php-motion", "title": "Rendered in PHP, frame by frame", "em": ["PHP"], "icon": "tv" }
+    },
+    {
+      "id": "stat",
+      "narration": "Every second holds thirty frames, and each one is seeked, captured and encoded on its own.",
+      "audio": "../composition/audio/02-number.m4a",
+      "cues": { "value": "thirty", "sub": "encoded" },
+      "fields": { "value": 30, "label": "frames every second", "sub": "seek · capture · encode" }
+    },
+    {
+      "id": "how",
+      "narration": "First the engine seeks the timeline. Then Chrome captures a screenshot. Finally, ffmpeg encodes the video.",
+      "audio": "../composition/audio/03-steps.m4a",
+      "cues": { "step1": "seeks", "step2": "captures", "step3": "encodes" },
+      "fields": {
+        "title": "How a frame is made",
+        "items": [
+          { "text": "Seek the timeline", "icon": "clock" },
+          { "text": "Capture a screenshot", "icon": "image" },
+          { "text": "Encode the video", "icon": "tv" }
+        ]
+      }
+    },
+    {
+      "id": "takeaway",
+      "narration": "Same composition in, same video out. Every single time.",
+      "audio": "../composition/audio/04-takeaway.m4a",
+      "cues": { "line": "every single time" },
+      "fields": { "text": "Same input, same video. Every time.", "em": ["same video."], "icon": "refresh" }
+    },
+    {
+      "id": "outro",
+      "fields": { "text": "Motion graphics from PHP", "chip": "github.com/jmsv23/php-motion" }
+    }
+  ]
+}

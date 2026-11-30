@@ -1,0 +1,78 @@
+{
+  "name": "Default",
+  "colors": {
+    "paper": "#F5F7FA",
+    "ink": "#102A43",
+    "white": "#FFFFFF",
+    "accent1": "#1F5FBF",
+    "accent2": "#0E7C86",
+    "accent3": "#F2B33D",
+    "accent4": "#C62F3B"
+  },
+  "grounds": {
+    "paper": {
+      "bg": "paper",
+      "fg": "ink",
+      "muted": "#52606D",
+      "mark": "accent3",
+      "markFg": "ink",
+      "accent": "accent1"
+    },
+    "ink": {
+      "bg": "ink",
+      "fg": "white",
+      "muted": "#9FB3C8",
+      "mark": "accent3",
+      "markFg": "ink",
+      "accent": "accent3"
+    },
+    "accent": {
+      "bg": "accent1",
+      "fg": "white",
+      "muted": "#D9E2EC",
+      "mark": "white",
+      "markFg": "accent1",
+      "accent": "accent3"
+    }
+  },
+  "fonts": [
+    {
+      "family": "Poppins",
+      "weight": 800,
+      "file": "fonts/Poppins-ExtraBold.ttf"
+    },
+    {
+      "family": "Poppins",
+      "weight": 600,
+      "file": "fonts/Poppins-SemiBold.ttf"
+    }
+  ],
+  "type": {
+    "display": "Poppins",
+    "body": "Poppins",
+    "displayWeight": 800,
+    "bodyWeight": 600
+  },
+  "shape": {
+    "radius": 18,
+    "radiusSmall": 10,
+    "chipRadius": 999,
+    "shadow": "0 14px 36px rgba(16,42,67,.16)",
+    "chipShadow": "0 6px 18px rgba(16,42,67,.16)"
+  },
+  "motion": "lively",
+  "transitions": [
+    "rise",
+    "wipe",
+    "whip",
+    "fade"
+  ],
+  "brand": {
+    "name": "php-motion",
+    "logo": "logo.svg"
+  },
+  "labels": {
+    "takeaway": "Key takeaway"
+  },
+  "css": "theme.css"
+}

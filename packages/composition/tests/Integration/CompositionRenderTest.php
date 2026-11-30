@@ -176,4 +176,44 @@ final class CompositionRenderTest extends TestCase
         }
         self::assertFileDoesNotExist($out);
     }
+
+    private function kitComposition(): string
+    {
+        return $this->file('kit.json', (string) json_encode([
+            'version' => 1,
+            'theme' => 'default',
+            'fps' => 5,
+            'timing' => ['overlap' => 0, 'tail' => 0, 'minScene' => 0],
+            'scenes' => [
+                ['id' => 'light', 'type' => 'say', 'duration' => 1, 'fields' => ['text' => 'Light ground', 'icon' => 'bolt']],
+                ['id' => 'dark', 'type' => 'takeaway', 'duration' => 1, 'transition' => 'cut', 'fields' => ['text' => 'Dark ground']],
+            ],
+        ]));
+    }
+
+    public function testRendersAKitCompositionFromItsTheme(): void
+    {
+        $out = $this->tempDir() . '/kit.mp4';
+
+        $result = (new CompositionRenderer())->render($this->kitComposition(), $out, new RenderOptions(chromeBinary: self::$chrome, preset: 'ultrafast'));
+
+        self::assertSame(10, $result->render->frames);
+        self::assertNull($result->captionsPath, 'no narration, no captions');
+        // say on the paper ground (light), then takeaway on the ink ground (dark).
+        self::assertGreaterThan(200, array_sum(self::color($out, 3)) / 3);
+        self::assertLessThan(80, array_sum(self::color($out, 8)) / 3);
+    }
+
+    public function testBundleWritesThePageWithoutRendering(): void
+    {
+        $dir = $this->tempDir() . '/bundle';
+
+        $timeline = (new CompositionRenderer())->bundle($this->kitComposition(), $dir);
+
+        self::assertSame(2.0, $timeline->duration);
+        self::assertFileExists($dir . '/index.html');
+        self::assertStringContainsString('window.__mgData', (string) file_get_contents($dir . '/mg-data.js'));
+        self::assertFileExists($dir . '/kit/runtime.js');
+        self::assertFileDoesNotExist($dir . '/audio.wav', 'nothing to mix');
+    }
 }

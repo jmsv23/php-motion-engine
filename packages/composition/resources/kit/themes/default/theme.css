@@ -1,0 +1,2 @@
+/* Default theme: dark glyphs on the light accent (yellow) so icons keep their contrast. */
+.badge.t-3 .ico { color: var(--ink); --icon-accent: var(--accent-3); }

@@ -1,0 +1,13 @@
+{
+  "doc": "Brand lockup: the logo (or the brand name), an accent line, a tagline revealed with the voice and an optional chip (URL, handle). Opening or closing card; works without narration.",
+  "ground": "paper",
+  "fields": {
+    "logo": { "type": "image", "doc": "The theme's logo when not set" },
+    "logoHeight": { "type": "number", "default": 220 },
+    "name": { "type": "text", "maxLength": 40, "doc": "Shown when there is no logo; the theme's brand name when not set" },
+    "text": { "type": "text", "maxLength": 80, "doc": "Tagline" },
+    "em": { "type": "list", "of": { "type": "text" }, "max": 3 },
+    "chip": { "type": "text", "maxLength": 40, "doc": "e.g. a URL" }
+  },
+  "cues": { "chip": "the chip enters" }
+}

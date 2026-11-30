@@ -11,6 +11,7 @@ use JmFenixDev\MotionComposition\Bundle\BundleBuilder;
 use JmFenixDev\MotionComposition\Bundle\BundleLinter;
 use JmFenixDev\MotionComposition\Captions\WebVttWriter;
 use JmFenixDev\MotionComposition\Exception\LintException;
+use JmFenixDev\MotionComposition\Kit\PageBuilder;
 use JmFenixDev\MotionComposition\Timing\Timeline;
 use JmFenixDev\MotionComposition\Timing\TimingResolver;
 use JmFenixDev\MotionEngine\Exception\RenderException;
@@ -22,9 +23,11 @@ use JmFenixDev\MotionEngine\Renderer;
  * mixes the soundtrack, builds and lints the bundle, captures it to MP4 and
  * writes WebVTT captions next to the video.
  *
- * The page is linted first (see BundleLinter). Work then happens in a temp
- * directory (bundle/ + audio.wav), deleted on success and kept on failure so
- * the page can be opened and debugged; the exception message names it.
+ * The page is linted first (see BundleLinter). With a kit (theme or template)
+ * the page is generated from the scenes first and that page is linted. Work
+ * happens in a temp directory (page/, bundle/, audio.wav), deleted on success
+ * and kept on failure so the page can be opened and debugged; the exception
+ * message names it.
  */
 final class CompositionRenderer
 {
@@ -53,6 +56,41 @@ final class CompositionRenderer
     }
 
     /**
+     * Builds the bundle Chrome would render, plus the soundtrack, without
+     * rendering: open <dir>/index.html in a browser (window.__mg.timeline is
+     * the GSAP timeline, so it can be played) next to <dir>/audio.wav.
+     *
+     * @param string $dir Target directory (must not exist or be empty).
+     * @return Timeline The resolved timeline.
+     */
+    public function bundle(Composition|string $composition, string $dir, string $ffmpegBinary = 'ffmpeg'): Timeline
+    {
+        $timeline = $this->timeline($composition);
+        $c = $timeline->composition;
+        $page = $c->page ?? PageBuilder::tempPage($timeline);
+        try {
+            (new BundleBuilder())->build($page, $timeline, $dir);
+        } finally {
+            if ($c->page === null) {
+                BundleBuilder::remove($page);
+            }
+        }
+        (new AudioMixer($ffmpegBinary))->mix($timeline, $dir . '/audio.wav');
+        return $timeline;
+    }
+
+    /**
+     * @param list<string> $ignore
+     */
+    private function lint(string $page, array $ignore): void
+    {
+        $problems = (new BundleLinter())->lint(is_dir($page) ? $page : dirname($page), $ignore);
+        if ($problems !== []) {
+            throw new LintException($problems);
+        }
+    }
+
+    /**
      * @param Composition|string $composition A Composition or the path of a composition JSON file.
      * @param string $outputPath The MP4 to write; captions go to the same path with .vtt.
      * @param RenderOptions $options Width, height, fps and duration come from the composition.
@@ -75,18 +113,19 @@ final class CompositionRenderer
         $timeline = $this->timeline($composition);
         $c = $timeline->composition;
 
-        if ($lint) {
+        if ($lint && $c->page !== null) {
             // Lint the author's page, not the bundle: line numbers then match
             // their files, and narration text in mg-data.js can't trip a rule.
-            $problems = (new BundleLinter())->lint(is_dir($c->page) ? $c->page : dirname($c->page), $c->lintIgnore);
-            if ($problems !== []) {
-                throw new LintException($problems);
-            }
+            $this->lint($c->page, $c->lintIgnore);
         }
 
         $workDir = BundleBuilder::tempDir('motion-render-');
         try {
-            $bundle = (new BundleBuilder())->build($c->page, $timeline, $workDir . '/bundle');
+            $page = $c->page ?? (new PageBuilder())->build($timeline, $workDir . '/page');
+            if ($lint && $c->page === null) {
+                $this->lint($page, $c->lintIgnore);
+            }
+            $bundle = (new BundleBuilder())->build($page, $timeline, $workDir . '/bundle');
 
             $mixStarted = microtime(true);
             $audioPath = $workDir . '/audio.wav';
@@ -106,6 +145,9 @@ final class CompositionRenderer
                 $captionsPath = (string) preg_replace('/\.[^.\/]+$/', '', $outputPath) . '.vtt';
                 (new WebVttWriter($c->captions))->write($timeline, $captionsPath);
             }
+        } catch (LintException $e) {
+            // A generated page: the problems name files of the kept page directory.
+            throw new LintException(array_map(static fn (string $p): string => $workDir . '/page/' . $p, $e->problems));
         } catch (\Throwable $e) {
             throw new RenderException($e->getMessage() . "\nWork directory kept for debugging: " . $workDir, 0, $e);
         }

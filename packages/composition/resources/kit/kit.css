@@ -1,0 +1,36 @@
+/*
+ * Base styles of kit pages. Scenes use these classes and the theme's tokens
+ * (var(--...)), never literal colors, so a theme restyles every scene.
+ *
+ * Theme tokens: --paper --ink --white --accent-1..4 (palette), and per ground
+ * (.g-<name>): --bg --fg --muted --mark --mark-fg --accent. Type: --display
+ * --body --wd --wb. Shape: --r --r-s --r-chip --sh --sh-chip.
+ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--ink); }
+#root { position: absolute; inset: 0; overflow: hidden; background: var(--paper); font-family: var(--body); font-weight: var(--wb); color: var(--ink); }
+.kit-scene { position: absolute; inset: 0; visibility: hidden; }
+.stage { position: absolute; inset: 0; background: var(--bg); color: var(--fg); overflow: hidden; }
+.layer { position: absolute; inset: 0; }
+.center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+
+/* type */
+.kicker { font-family: var(--display); font-weight: var(--wd); font-size: 40px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.headline { font-family: var(--display); font-weight: var(--wd); line-height: 1.04; letter-spacing: -.025em; color: var(--fg); }
+.headline.m { font-size: 104px; } .headline.l { font-size: 132px; } .headline.xl { font-size: 210px; letter-spacing: -.04em; }
+.headline .w { display: inline-block; position: relative; white-space: nowrap; }
+.w.em { color: var(--mark-fg); z-index: 1; }
+.w.em .mk { position: absolute; left: -.12em; right: -.12em; top: .1em; bottom: .02em; background: var(--mark); border-radius: .12em; z-index: -1; transform-origin: left center; }
+.sub { font-size: 44px; line-height: 1.25; color: var(--muted); font-weight: var(--wb); }
+
+/* cards, chips, badges */
+.card { background: var(--white); color: var(--ink); border-radius: var(--r); box-shadow: var(--sh); }
+.chip { display: inline-flex; align-items: center; gap: 18px; padding: 20px 36px 20px 24px; border-radius: var(--r-chip); background: var(--white); color: var(--ink); font-family: var(--display); font-weight: var(--wd); font-size: 42px; box-shadow: var(--sh-chip); white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--white); --icon-accent: var(--tone, var(--ink)); background: var(--tone, var(--ink)); flex: none; }
+.badge .ico { color: var(--white); }
+.badge.t-white { --tone: var(--white); } .badge.t-white .ico { color: var(--ink); --icon-accent: var(--white); }
+.badge.t-1 { --tone: var(--accent-1); } .badge.t-2 { --tone: var(--accent-2); } .badge.t-3 { --tone: var(--accent-3); } .badge.t-4 { --tone: var(--accent-4); }
+.badge.t-ink { --tone: var(--ink); }
+.ico { display: block; }
+.ico.full { color: inherit; }
+.art-img { display: block; height: auto; object-fit: contain; }

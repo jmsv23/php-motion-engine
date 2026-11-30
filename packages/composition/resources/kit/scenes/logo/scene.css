@@ -1,0 +1,2 @@
+/* logo: the plate behind the logo; themes can restyle .logo-plate (e.g. no plate). */
+.logo-plate { padding: 44px 64px; border-radius: var(--r); background: var(--white); box-shadow: var(--sh); }

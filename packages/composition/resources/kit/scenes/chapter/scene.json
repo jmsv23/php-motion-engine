@@ -1,0 +1,12 @@
+{
+  "doc": "Chapter or title card: optional big outlined number, kicker, a headline revealed with the voice, optional icon or image. Opens the video or a section.",
+  "ground": "paper",
+  "fields": {
+    "n": { "type": "text", "maxLength": 3, "doc": "Big number, e.g. \"01\"" },
+    "kicker": { "type": "text", "maxLength": 40, "doc": "Small line above the title" },
+    "title": { "type": "text", "required": true, "maxLength": 60 },
+    "em": { "type": "list", "of": { "type": "text" }, "max": 3, "doc": "Words of the title to highlight" },
+    "icon": { "type": "icon" },
+    "image": { "type": "image", "doc": "Replaces the icon" }
+  }
+}

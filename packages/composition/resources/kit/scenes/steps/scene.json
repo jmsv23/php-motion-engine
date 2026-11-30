@@ -1,0 +1,16 @@
+{
+  "doc": "A titled list of 2–4 steps or points; each card enters when the voice names it (cues step1..step4) and its number lights up while it is the current one.",
+  "ground": "paper",
+  "fields": {
+    "title": { "type": "text", "maxLength": 60 },
+    "em": { "type": "list", "of": { "type": "text" }, "max": 3, "doc": "Words of the title to highlight" },
+    "items": {
+      "type": "list", "min": 2, "max": 4, "required": true,
+      "of": { "type": "object", "fields": {
+        "text": { "type": "text", "required": true, "maxLength": 48 },
+        "icon": { "type": "icon", "default": "check" }
+      } }
+    }
+  },
+  "cues": { "step1": "first card", "step2": "second card", "step3": "third card", "step4": "fourth card" }
+}

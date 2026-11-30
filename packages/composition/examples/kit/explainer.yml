@@ -1,0 +1,30 @@
+# A short explainer: title, one number, how it works, the takeaway, the logo.
+# Compositions that use this template only fill the slots (see composition.json).
+id: explainer
+label: Explainer
+description: Title, a key number, three steps, the takeaway and a closing logo. 30–60 s.
+theme: default
+words: { min: 30, max: 160 }
+timing: { lead: 0.35, gap: 0.45, overlap: 0.5, tail: 0.5 }
+music: { file: ../composition/music-bed.m4a, gain: -14, duck: true, fadeIn: 1.5, fadeOut: 2.5 }
+captions: { maxLineChars: 42, maxLines: 2 }
+slots:
+  - id: intro
+    type: chapter
+    doc: What the video is about, as a title.
+    transition: cut
+  - id: stat
+    type: bignum
+    doc: One number that makes the point. The cue "value" is the number as spoken.
+    optional: true
+  - id: how
+    type: steps
+    doc: Three steps; cues step1..step3 are the verbs as spoken.
+  - id: takeaway
+    type: takeaway
+    doc: The sentence to remember.
+  - id: outro
+    type: logo
+    narration: false
+    duration: 2.5
+    transition: fade

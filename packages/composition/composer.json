@@ -1,6 +1,6 @@
 {
     "name": "jmfenixdev/php-motion-composition",
-    "description": "Narrated motion-graphics videos from a composition JSON: scene timing from narration clips, music bed with ducking, WebVTT captions, rendered with php-motion-engine.",
+    "description": "Narrated motion-graphics videos from a composition JSON: scene timing from narration clips, music bed with ducking, WebVTT captions, and a scene kit (themes, scene types, video templates), rendered with php-motion-engine.",
     "type": "library",
     "license": "Apache-2.0",
     "keywords": [
@@ -13,7 +13,8 @@
     ],
     "require": {
         "php": ">=8.2",
-        "jmfenixdev/php-motion-engine": "^0.1"
+        "jmfenixdev/php-motion-engine": "^0.1",
+        "symfony/yaml": "^6.4 || ^7.0"
     },
     "require-dev": {
         "phpunit/phpunit": "^10.5 || ^11.0",

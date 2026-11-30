@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace JmFenixDev\MotionComposition;
 
 use JmFenixDev\MotionComposition\Exception\InvalidCompositionException;
+use JmFenixDev\MotionComposition\Kit\Kit;
+use JmFenixDev\MotionComposition\Kit\Theme;
+use JmFenixDev\MotionComposition\Kit\VideoTemplate;
 use JmFenixDev\MotionComposition\Timing\Words;
 
 /**
@@ -12,13 +15,19 @@ use JmFenixDev\MotionComposition\Timing\Words;
  *
  * Validation collects every problem before throwing, so one run shows the
  * whole list. Relative paths resolve against the composition file's directory.
+ *
+ * Three ways to say what the video looks like:
+ *   page      a hand-written page that reads window.__mgData
+ *   theme     a kit theme: scenes are kit scene types, the page is generated
+ *   template  a video template (YAML): theme, timing, music and the slot list;
+ *             the composition's scenes fill the slots by id
  */
 final class CompositionLoader
 {
     public const VERSION = 1;
 
-    private const TOP_KEYS = ['$schema', 'version', 'page', 'width', 'height', 'fps', 'timing', 'scenes', 'music', 'captions', 'lint'];
-    private const SCENE_KEYS = ['id', 'type', 'narration', 'audio', 'duration', 'cues', 'fields'];
+    private const TOP_KEYS = ['$schema', 'version', 'page', 'template', 'theme', 'sceneDirs', 'width', 'height', 'fps', 'timing', 'scenes', 'music', 'captions', 'lint'];
+    private const SCENE_KEYS = ['id', 'type', 'narration', 'audio', 'duration', 'cues', 'fields', 'transition', 'ground'];
     private const TIMING_KEYS = ['lead', 'gap', 'overlap', 'tail', 'minScene'];
     private const MUSIC_KEYS = ['file', 'gain', 'duck', 'fadeIn', 'fadeOut'];
     private const CAPTION_KEYS = ['enabled', 'maxLineChars', 'maxLines'];
@@ -67,9 +76,47 @@ final class CompositionLoader
             $this->errors[] = sprintf('version: must be %d', self::VERSION);
         }
 
-        $page = $this->path($data['page'] ?? null, 'page', required: true);
-        if ($page !== null && is_dir($page) && !is_file($page . '/index.html')) {
-            $this->errors[] = 'page: directory has no index.html';
+        $template = null;
+        if (isset($data['template'])) {
+            $file = $this->path($data['template'], 'template', required: true);
+            if ($file !== null) {
+                try {
+                    $template = VideoTemplate::load($file);
+                    $data = $this->applyTemplate($template, $data);
+                } catch (InvalidCompositionException $e) {
+                    $this->errors = [...$this->errors, ...$e->errors];
+                }
+            }
+        }
+
+        $page = null;
+        $theme = null;
+        $kitMode = isset($data['template']) || isset($data['theme']);
+        if ($kitMode) {
+            if (isset($data['page'])) {
+                $this->errors[] = 'page: not allowed with a theme or template (the page is generated)';
+            }
+            $themeRef = $data['theme'] ?? $template?->theme;
+            if ($themeRef !== null) {
+                $themeDir = is_string($themeRef) ? Theme::resolve($themeRef, $this->baseDir) : null;
+                if ($themeDir === null) {
+                    $this->errors[] = sprintf('theme: %s is not a built-in theme or a directory with theme.json', json_encode($themeRef));
+                } else {
+                    try {
+                        $theme = Theme::load($themeDir);
+                    } catch (InvalidCompositionException $e) {
+                        $this->errors = [...$this->errors, ...$e->errors];
+                    }
+                }
+            }
+        } else {
+            if (isset($data['sceneDirs'])) {
+                $this->errors[] = 'sceneDirs: only used with a theme or template';
+            }
+            $page = $this->path($data['page'] ?? null, 'page', required: true);
+            if ($page !== null && is_dir($page) && !is_file($page . '/index.html')) {
+                $this->errors[] = 'page: directory has no index.html';
+            }
         }
 
         $width = $this->int($data, 'width', '', 1920, 2, 7680);
@@ -85,11 +132,144 @@ final class CompositionLoader
         $captions = $this->captions($data['captions'] ?? true);
         $lintIgnore = $this->lintIgnore($data['lint'] ?? []);
 
+        $kit = null;
+        if ($theme !== null) {
+            $sceneDirs = [...($template->sceneDirs ?? []), ...$this->dirs($data['sceneDirs'] ?? [], 'sceneDirs')];
+            $kit = Kit::forTheme($theme, $sceneDirs, $template);
+            $scenes = $this->kitScenes($kit, $scenes);
+        }
+
         if ($this->errors !== []) {
             throw new InvalidCompositionException($this->errors);
         }
-        /** @var string $page */
-        return new Composition($page, $width, $height, $fps, $timing, $scenes, $music, $captions, $lintIgnore);
+        return new Composition($page, $width, $height, $fps, $timing, $scenes, $music, $captions, $lintIgnore, $kit);
+    }
+
+    /**
+     * Fills the template's defaults in and turns the scenes into its slots:
+     * template order, slot type, slot fields as defaults.
+     *
+     * @param array<mixed> $data
+     * @return array<mixed>
+     */
+    private function applyTemplate(VideoTemplate $template, array $data): array
+    {
+        foreach ($template->defaults as $key => $value) {
+            if (!array_key_exists($key, $data)) {
+                $data[$key] = $value;
+            } elseif ($key === 'timing' && is_array($value) && is_array($data[$key])) {
+                $data[$key] = [...$value, ...$data[$key]];
+            }
+        }
+
+        $given = [];
+        foreach (is_array($data['scenes'] ?? null) && array_is_list($data['scenes']) ? $data['scenes'] : [] as $i => $scene) {
+            if (is_array($scene) && is_string($scene['id'] ?? null)) {
+                $given[$scene['id']] = $scene;
+            } else {
+                $this->errors[] = sprintf('scenes[%d].id: required, the id of a template slot', $i);
+            }
+        }
+        foreach (array_diff(array_keys($given), array_column($template->slots, 'id')) as $unknown) {
+            $this->errors[] = sprintf('scenes: "%s" is not a slot of template %s (slots: %s)', $unknown, $template->id, implode(', ', array_column($template->slots, 'id')));
+        }
+
+        $scenes = [];
+        $words = 0;
+        foreach ($template->slots as $slot) {
+            $scene = $given[$slot['id']] ?? null;
+            if ($scene === null) {
+                if (!$slot['optional']) {
+                    $this->errors[] = sprintf('scenes: slot "%s" (%s) is required by template %s', $slot['id'], $slot['type'], $template->id);
+                }
+                continue;
+            }
+            $p = sprintf('scenes.%s', $slot['id']);
+            if (isset($scene['type']) && $scene['type'] !== $slot['type']) {
+                $this->errors[] = sprintf('%s.type: the template slot is a %s, not %s', $p, $slot['type'], json_encode($scene['type']));
+            }
+            $scene['type'] = $slot['type'];
+            $fields = is_array($scene['fields'] ?? null) ? $scene['fields'] : [];
+            $scene['fields'] = [...$slot['fields'], ...$fields];
+            $scene['transition'] ??= $slot['transition'];
+            $scene['ground'] ??= $slot['ground'];
+            if ($slot['duration'] !== null && !isset($scene['duration'])) {
+                $scene['duration'] = $slot['duration'];
+            }
+            $hasNarration = is_string($scene['narration'] ?? null);
+            if ($slot['narration'] && !$hasNarration) {
+                $this->errors[] = $p . '.narration: required by the template';
+            } elseif (!$slot['narration'] && $hasNarration) {
+                $this->errors[] = $p . '.narration: this slot has no narration in the template';
+            }
+            if ($hasNarration) {
+                $words += count(Words::split((string) $scene['narration']));
+            }
+            $scenes[] = array_filter($scene, static fn ($v): bool => $v !== null);
+        }
+        if ($template->words !== null && ($words < $template->words['min'] || $words > $template->words['max'])) {
+            $this->errors[] = sprintf('scenes: the narration has %d words; template %s needs %d to %d', $words, $template->id, $template->words['min'], $template->words['max']);
+        }
+        $data['scenes'] = $scenes;
+        return $data;
+    }
+
+    /**
+     * Checks kit scenes (type, ground, transition) and validates their fields
+     * against the scene type schema (defaults filled, image paths absolute).
+     *
+     * @param list<Scene> $scenes
+     * @return list<Scene>
+     */
+    private function kitScenes(Kit $kit, array $scenes): array
+    {
+        $out = [];
+        foreach ($scenes as $i => $scene) {
+            $p = sprintf('scenes[%d] (%s)', $i, $scene->id);
+            if ($scene->type === null || !$kit->scenes->has($scene->type)) {
+                $this->errors[] = sprintf('%s.type: %s is not a scene type (available: %s)', $p, json_encode($scene->type), implode(', ', $kit->scenes->names()));
+                continue;
+            }
+            try {
+                $type = $kit->scenes->get($scene->type);
+            } catch (InvalidCompositionException $e) {
+                $this->errors = [...$this->errors, ...$e->errors];
+                continue;
+            }
+            $ground = $scene->ground ?? $type->ground;
+            if (!$kit->theme->hasGround($ground)) {
+                $this->errors[] = sprintf('%s.ground: theme %s has no ground "%s" (grounds: %s)', $p, $kit->theme->name, $ground, implode(', ', array_keys($kit->theme->grounds)));
+            }
+            if ($scene->transition !== null && !in_array($scene->transition, Theme::TRANSITIONS, true)) {
+                $this->errors[] = sprintf('%s.transition: must be one of %s', $p, implode(', ', Theme::TRANSITIONS));
+            }
+            $resolve = function (string $path): ?string {
+                $real = realpath(str_starts_with($path, '/') ? $path : $this->baseDir . '/' . $path);
+                return $real !== false && is_file($real) ? $real : null;
+            };
+            $fields = $type->fields->validate($scene->fields, $kit->icons, $resolve, $p . '.fields', $this->errors);
+            $out[] = new Scene($scene->id, $scene->type, $scene->narration, $scene->audio, $scene->duration, $scene->cues, $fields, $scene->transition, $scene->ground);
+        }
+        return $out;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function dirs(mixed $value, string $key): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            $this->errors[] = $key . ': must be a list of directories';
+            return [];
+        }
+        $dirs = [];
+        foreach ($value as $i => $dir) {
+            $path = $this->path($dir, sprintf('%s[%d]', $key, $i), required: true);
+            if ($path !== null) {
+                $dirs[] = $path;
+            }
+        }
+        return $dirs;
     }
 
     private function timing(mixed $value): TimingSettings
@@ -166,8 +346,16 @@ final class CompositionLoader
                 $fields = [];
             }
 
+            $transition = $raw['transition'] ?? null;
+            $ground = $raw['ground'] ?? null;
+            foreach (['transition' => $transition, 'ground' => $ground] as $key => $v) {
+                if ($v !== null && !is_string($v)) {
+                    $this->errors[] = $p . $key . ': must be a string';
+                }
+            }
+
             /** @var array<string, mixed> $fields */
-            $scenes[] = new Scene($id, $type, $narration, $audio, $duration, $cues, $fields);
+            $scenes[] = new Scene($id, $type, $narration, $audio, $duration, $cues, $fields, is_string($transition) ? $transition : null, is_string($ground) ? $ground : null);
         }
         return $scenes;
     }

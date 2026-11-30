@@ -5,7 +5,13 @@ declare(strict_types=1);
 
 use JmFenixDev\MotionComposition\Audio\FfprobeAudioProbe;
 use JmFenixDev\MotionComposition\Bundle\BundleLinter;
+use JmFenixDev\MotionComposition\CompositionLoader;
 use JmFenixDev\MotionComposition\CompositionRenderer;
+use JmFenixDev\MotionComposition\Exception\InvalidCompositionException;
+use JmFenixDev\MotionComposition\Kit\Catalog;
+use JmFenixDev\MotionComposition\Kit\Kit;
+use JmFenixDev\MotionComposition\Kit\Theme;
+use JmFenixDev\MotionComposition\Kit\VideoTemplate;
 use JmFenixDev\MotionEngine\Exception\RenderException;
 use JmFenixDev\MotionEngine\RenderOptions;
 use JmFenixDev\MotionEngine\Renderer;
@@ -31,13 +37,19 @@ const USAGE = <<<'TXT'
 Usage:
   motion-compose render <composition.json> <out.mp4> [options]
   motion-compose timing <composition.json> [--ffprobe=<path>]
+  motion-compose bundle <composition.json> <dir> [--ffprobe=<path>] [--ffmpeg=<path>]
   motion-compose lint <page-dir> [--ignore=<glob>,...]
+  motion-compose catalog [--theme=<name|dir>] [--template=<file.yml>] [--scenes=<dir>,...] [--json]
 
   render  Times scenes from their narration clips, mixes narration + music,
           lints and bundles the page, renders it with php-motion-engine and
           writes WebVTT captions next to the MP4 (same name, .vtt).
   timing  Prints scene windows and cue times; the page data as JSON on stdout.
+  bundle  Writes the page Chrome would render (and audio.wav) to <dir>, without
+          rendering: open <dir>/index.html to inspect it.
   lint    Checks a page for things that animate outside seek(t).
+  catalog Lists the scene types (fields, cues), icons, grounds and transitions
+          of a theme (default: the built-in "default"), and a template's slots.
 
 Render options:
   --workers=<n>        Chrome processes capturing in parallel (default 1).
@@ -67,7 +79,7 @@ foreach (array_slice($argv, 1) as $arg) {
 }
 $command = $positional[0] ?? null;
 
-$expected = ['render' => 3, 'timing' => 2, 'lint' => 2];
+$expected = ['render' => 3, 'timing' => 2, 'bundle' => 3, 'lint' => 2, 'catalog' => 1];
 if (isset($opts['help']) || !isset($expected[$command]) || count($positional) !== $expected[$command]) {
     fwrite(isset($opts['help']) ? STDOUT : STDERR, USAGE);
     exit(isset($opts['help']) ? 0 : 1);
@@ -76,7 +88,9 @@ if (isset($opts['help']) || !isset($expected[$command]) || count($positional) !=
 $known = [
     'render' => ['workers', 'quality', 'crf', 'preset', 'chrome', 'ffmpeg', 'ffprobe', 'raf', 'no-lint', 'keep'],
     'timing' => ['ffprobe'],
+    'bundle' => ['ffprobe', 'ffmpeg'],
     'lint' => ['ignore'],
+    'catalog' => ['theme', 'template', 'scenes', 'json'],
 ][$command];
 foreach (array_diff(array_keys($opts), $known) as $unknown) {
     fwrite(STDERR, "Unknown option --$unknown for $command\n\n" . USAGE);
@@ -93,6 +107,27 @@ try {
         }
         fwrite(STDERR, $problems === [] ? "No problems.\n" : count($problems) . " problem(s).\n");
         exit($problems === [] ? 0 : 1);
+    }
+
+    if ($command === 'catalog') {
+        $template = isset($opts['template']) ? VideoTemplate::load($opts['template']) : null;
+        $themeRef = $opts['theme'] ?? $template?->theme ?? 'default';
+        $themeDir = Theme::resolve($themeRef, (string) getcwd());
+        if ($themeDir === null) {
+            throw new InvalidCompositionException([sprintf('theme: %s is not a built-in theme or a directory with theme.json', $themeRef)]);
+        }
+        $scenes = isset($opts['scenes']) ? array_map(static fn (string $d): string => (string) realpath($d), explode(',', $opts['scenes'])) : [];
+        $catalog = new Catalog(Kit::forTheme(Theme::load($themeDir), [...($template->sceneDirs ?? []), ...$scenes], $template));
+        fwrite(STDOUT, isset($opts['json'])
+            ? json_encode($catalog->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"
+            : $catalog->toText());
+        exit(0);
+    }
+
+    if ($command === 'bundle') {
+        $timeline = $composer->bundle($positional[1], $positional[2], $opts['ffmpeg'] ?? 'ffmpeg');
+        fprintf(STDOUT, "%s/index.html  (%d scenes, %.3fs)\n", rtrim($positional[2], '/'), count($timeline->scenes), $timeline->duration);
+        exit(0);
     }
 
     if ($command === 'timing') {

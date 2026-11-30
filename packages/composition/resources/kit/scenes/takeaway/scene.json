@@ -1,0 +1,13 @@
+{
+  "doc": "The one idea to remember: a label chip and a line revealed with the voice, underlined at the end. Optional icon or image at the side. Closes a video or a section.",
+  "ground": "ink",
+  "fields": {
+    "text": { "type": "text", "required": true, "maxLength": 90 },
+    "em": { "type": "list", "of": { "type": "text" }, "max": 3, "doc": "Words to highlight" },
+    "label": { "type": "text", "maxLength": 30, "doc": "Chip text; the theme's \"takeaway\" label when not set" },
+    "showLabel": { "type": "bool", "default": true },
+    "icon": { "type": "icon" },
+    "image": { "type": "image", "doc": "Replaces the icon" }
+  },
+  "cues": { "line": "the underline grows" }
+}
