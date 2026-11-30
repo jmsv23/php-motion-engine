@@ -1,0 +1,19 @@
+{
+    "name": "jmfenixdev/php-motion-engine",
+    "description": "Render HTML motion graphics to MP4: seek a JS timeline frame by frame in headless Chrome and encode with ffmpeg.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": ["video", "motion-graphics", "headless-chrome", "ffmpeg", "render"],
+    "require": {
+        "php": ">=8.2",
+        "chrome-php/chrome": "^1.16"
+    },
+    "autoload": {
+        "psr-4": {
+            "JmFenixDev\\MotionEngine\\": "src/"
+        }
+    },
+    "bin": [
+        "bin/motion"
+    ]
+}

@@ -1,0 +1,120 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use JmFenixDev\MotionEngine\Exception\RenderException;
+use JmFenixDev\MotionEngine\RenderOptions;
+use JmFenixDev\MotionEngine\Renderer;
+
+$autoloaders = [
+    $GLOBALS['_composer_autoload_path'] ?? null,
+    __DIR__ . '/../vendor/autoload.php',
+    __DIR__ . '/../../../vendor/autoload.php',
+    __DIR__ . '/../../../autoload.php',
+];
+foreach ($autoloaders as $autoloader) {
+    if ($autoloader !== null && is_file($autoloader)) {
+        require $autoloader;
+        break;
+    }
+}
+if (!class_exists(Renderer::class)) {
+    fwrite(STDERR, "Could not find the Composer autoloader. Run composer install.\n");
+    exit(1);
+}
+
+const USAGE = <<<'TXT'
+Usage:
+  motion render <page> <out.mp4> [options]
+
+  <page>  bundle directory with index.html, an .html file, or a URL.
+          The page must define window.__mg = { duration, seek(t) }.
+
+Options:
+  --audio=<file>       Audio track to mux under the video.
+  --duration=<sec>     Override window.__mg.duration.
+  --fps=<n>            Frames per second (default 30).
+  --width=<px>         Frame width (default 1920).
+  --height=<px>        Frame height (default 1080).
+  --quality=<1-100>    JPEG quality of captured frames (default 92).
+  --crf=<n>            x264 CRF (default 20).
+  --preset=<name>      x264 preset (default medium).
+  --chrome=<path>      Chrome/Chromium binary (default $CHROME_PATH or chromium).
+  --ffmpeg=<path>      ffmpeg binary (default ffmpeg).
+  --raf                Wait one requestAnimationFrame per frame (canvas/WebGL pages).
+
+TXT;
+
+$args = array_slice($argv, 1);
+$positional = [];
+$opts = [];
+foreach ($args as $arg) {
+    if (str_starts_with($arg, '--')) {
+        [$name, $value] = array_pad(explode('=', substr($arg, 2), 2), 2, 'true');
+        $opts[$name] = $value;
+    } else {
+        $positional[] = $arg;
+    }
+}
+
+if (($positional[0] ?? null) !== 'render' || count($positional) !== 3 || isset($opts['help'])) {
+    fwrite(isset($opts['help']) ? STDOUT : STDERR, USAGE);
+    exit(isset($opts['help']) ? 0 : 1);
+}
+[, $page, $out] = $positional;
+
+$known = ['audio', 'duration', 'fps', 'width', 'height', 'quality', 'crf', 'preset', 'chrome', 'ffmpeg', 'raf'];
+foreach (array_diff(array_keys($opts), $known) as $unknown) {
+    fwrite(STDERR, "Unknown option --$unknown\n\n" . USAGE);
+    exit(1);
+}
+
+$isTty = function_exists('posix_isatty') && posix_isatty(STDERR);
+$lastPercent = -1;
+$progress = static function (int $frame, int $total) use ($isTty, &$lastPercent): void {
+    $percent = intdiv($frame * 100, $total);
+    if ($percent === $lastPercent && $frame !== $total) {
+        return;
+    }
+    $lastPercent = $percent;
+    $line = sprintf('frame %d/%d (%d%%)', $frame, $total, $percent);
+    if ($isTty) {
+        fwrite(STDERR, "\r" . $line . ($frame === $total ? "\n" : ''));
+    } elseif ($percent % 10 === 0) {
+        fwrite(STDERR, $line . "\n");
+    }
+};
+
+try {
+    $options = new RenderOptions(
+        width: (int) ($opts['width'] ?? 1920),
+        height: (int) ($opts['height'] ?? 1080),
+        fps: (int) ($opts['fps'] ?? 30),
+        duration: isset($opts['duration']) ? (float) $opts['duration'] : null,
+        audioPath: $opts['audio'] ?? null,
+        jpegQuality: (int) ($opts['quality'] ?? 92),
+        crf: (int) ($opts['crf'] ?? 20),
+        preset: $opts['preset'] ?? 'medium',
+        chromeBinary: $opts['chrome'] ?? (getenv('CHROME_PATH') ?: 'chromium'),
+        ffmpegBinary: $opts['ffmpeg'] ?? 'ffmpeg',
+        waitAnimationFrame: isset($opts['raf']),
+        onProgress: $progress,
+    );
+    $result = (new Renderer())->render($page, $out, $options);
+} catch (RenderException | \InvalidArgumentException $e) {
+    fwrite(STDERR, "\nRender failed: " . $e->getMessage() . "\n");
+    exit(1);
+}
+
+fprintf(
+    STDOUT,
+    "%s\n  %d frames, %.3fs of video in %.1fs (%.1f frames/s; capture %.1fs, encoder writes %.1fs)\n",
+    $result->outputPath,
+    $result->frames,
+    $result->duration,
+    $result->elapsedSeconds,
+    $result->framesPerSecond(),
+    $result->captureSeconds,
+    $result->encodeWriteSeconds,
+);
