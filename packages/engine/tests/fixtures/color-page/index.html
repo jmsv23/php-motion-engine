@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 320px; height: 180px; overflow: hidden; background: #d62828; }
+</style>
+</head>
+<body>
+<script>
+  // Red for the first half second, blue after: flat colours, so frames are exact.
+  window.__mg = {
+    duration: 1,
+    seek: function (t) {
+      document.body.style.background = t < 0.5 ? "#d62828" : "#1d4ed8";
+    },
+  };
+</script>
+</body>
+</html>

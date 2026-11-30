@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>motion-engine composition example</title>
+<!--
+  A page driven by a composition. The engine copies this directory into a
+  bundle and adds mg-data.js, which defines window.__mgData: the video
+  duration and, per scene, start / next / end, voiceStart / voiceEnd,
+  cue times (estimated from the narration) and the scene's fields.
+
+  Everything below derives its timing from that data, so re-recording a
+  narration clip re-times the whole video without touching this file.
+-->
+<style>
+  :root {
+    --paper: #f4f1ea; --ink: #16161d; --accent: #2f5bea; --warm: #ff7a45; --mark: #ffd84d;
+    --display: "Liberation Sans", "Noto Sans", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+  body { font-family: var(--display); color: var(--ink); }
+  .scene { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
+  .stage { position: absolute; inset: 0; }
+  .bg-paper { background: var(--paper); }
+  .bg-accent { background: var(--accent); color: #fff; }
+  .bg-ink { background: var(--ink); color: #fff; }
+  .w { display: inline-block; }
+
+  /* title */
+  .t-kicker { position: absolute; left: 160px; top: 300px; font-size: 44px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .t-head { position: absolute; left: 150px; top: 380px; font-size: 210px; font-weight: 900; line-height: .95; letter-spacing: -.035em; }
+  .t-em { position: relative; }
+  .t-mark { position: absolute; left: -12px; right: -12px; bottom: 18px; height: 64px; background: var(--mark); z-index: -1; transform-origin: left center; }
+  .t-bar { position: absolute; left: 160px; top: 690px; width: 260px; height: 14px; background: var(--warm); transform-origin: left center; }
+
+  /* number */
+  .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .n-big { font-weight: 900; font-size: 520px; line-height: .85; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .n-label { font-size: 84px; font-weight: 700; margin-top: 30px; }
+
+  /* steps */
+  .s-title { position: absolute; left: 160px; top: 150px; font-size: 96px; font-weight: 900; letter-spacing: -.02em; }
+  .s-list { position: absolute; left: 160px; top: 340px; display: flex; flex-direction: column; gap: 56px; }
+  .s-item { display: flex; align-items: center; gap: 48px; font-size: 92px; font-weight: 700; }
+  .s-num { width: 150px; height: 150px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 80px; font-weight: 900; }
+
+  /* takeaway */
+  .k-text { font-size: 150px; font-weight: 900; letter-spacing: -.03em; text-align: center; max-width: 1500px; line-height: 1; }
+  .k-stamp { margin-top: 70px; font-size: 64px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--warm); border: 10px solid var(--warm); padding: 18px 40px; border-radius: 16px; }
+
+  /* end */
+  .e-name { font-size: 120px; font-weight: 900; letter-spacing: -.02em; }
+  .e-line { width: 0; height: 12px; background: var(--warm); margin-top: 36px; }
+
+  .tc {
+    position: absolute; right: 24px; bottom: 20px; z-index: 999; font: 600 26px/1 "Liberation Mono", monospace;
+    color: #fff; background: rgba(0,0,0,.55); padding: 8px 12px; border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="tc" id="tc"></div>
+<script src="lib/gsap.min.js"></script>
+<script>
+(function () {
+  var D = window.__mgData;
+  var tl = gsap.timeline({ paused: true });
+  var el = function (tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  // A cue time, or a fallback relative to the scene when the cue is absent.
+  var cue = function (s, name, fallback) { return name in s.cues ? s.cues[name] : s.start + fallback; };
+  var rise = function (target, t, dur) { tl.fromTo(target, { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: dur || 0.55, ease: "expo.out" }, t); };
+  var counters = [];
+
+  var SCENES = {
+    title: function (s, stage) {
+      stage.classList.add("bg-paper");
+      var kicker = stage.appendChild(el("div", "t-kicker", s.fields.kicker));
+      var head = stage.appendChild(el("h1", "t-head"));
+      var mark = null;
+      s.fields.words.forEach(function (w, i) {
+        var word = head.appendChild(el("span", "w"));
+        if (w === s.fields.em) {
+          word.classList.add("t-em");
+          mark = word.appendChild(el("span", "t-mark"));
+        }
+        word.appendChild(document.createTextNode(w));
+        head.appendChild(document.createTextNode(" "));
+        tl.fromTo(word, { opacity: 0, y: 40, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.4, ease: "expo.out" }, s.start + 0.25 + i * 0.12);
+      });
+      var bar = stage.appendChild(el("div", "t-bar"));
+      tl.fromTo(kicker, { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.5, ease: "expo.out" }, s.start + 0.15);
+      tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: "power3.inOut" }, s.start + 0.6);
+      if (mark) tl.fromTo(mark, { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: "power3.inOut" }, cue(s, "highlight", 1));
+    },
+    number: function (s, stage) {
+      stage.classList.add("bg-accent", "center");
+      var big = stage.appendChild(el("div", "n-big", "0"));
+      var label = stage.appendChild(el("div", "n-label", s.fields.label));
+      var c = { v: 0, el: big };
+      counters.push(c);
+      var t = cue(s, "count", 0.6);
+      tl.fromTo(big, { opacity: 0, scale: 2.2 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power4.out" }, t - 0.2);
+      tl.fromTo(c, { v: 0 }, { v: s.fields.value, duration: 1.2, ease: "power2.out" }, t - 0.2);
+      rise(label, cue(s, "label", 2));
+    },
+    steps: function (s, stage) {
+      stage.classList.add("bg-paper");
+      var title = stage.appendChild(el("div", "s-title", s.fields.title));
+      var list = stage.appendChild(el("div", "s-list"));
+      rise(title, s.start + 0.2);
+      s.fields.items.forEach(function (text, i) {
+        var item = list.appendChild(el("div", "s-item"));
+        var num = item.appendChild(el("div", "s-num", String(i + 1)));
+        item.appendChild(el("div", "", text));
+        var t = cue(s, "step" + (i + 1), 1 + i * 2);
+        tl.fromTo(item, { opacity: 0, x: -80 }, { opacity: 1, x: 0, duration: 0.5, ease: "expo.out" }, t - 0.15);
+        tl.fromTo(num, { scale: 0.4 }, { scale: 1, duration: 0.5, ease: "back.out(2)" }, t - 0.15);
+        // The current step's number turns accent; the previous one turns back.
+        tl.set(num, { backgroundColor: "#2f5bea" }, t);
+        if (i > 0) tl.set(list.children[i - 1].firstChild, { backgroundColor: "#16161d" }, t);
+      });
+    },
+    takeaway: function (s, stage) {
+      stage.classList.add("bg-ink", "center");
+      var text = stage.appendChild(el("div", "k-text", s.fields.text));
+      var stamp = stage.appendChild(el("div", "k-stamp", s.fields.stamp));
+      tl.fromTo(text, { opacity: 0, scale: 1.15 }, { opacity: 1, scale: 1, duration: 0.6, ease: "expo.out" }, s.start + 0.2);
+      tl.fromTo(stamp, { opacity: 0, scale: 2.6, rotation: -14 }, { opacity: 1, scale: 1, rotation: -4, duration: 0.32, ease: "power4.out" }, cue(s, "stamp", 2));
+    },
+    end: function (s, stage) {
+      stage.classList.add("bg-paper", "center");
+      var name = stage.appendChild(el("div", "e-name", s.fields.name));
+      var line = stage.appendChild(el("div", "e-line"));
+      rise(name, s.start + 0.3);
+      tl.to(line, { width: 520, duration: 0.8, ease: "power3.inOut" }, s.start + 0.6);
+    },
+  };
+
+  D.scenes.forEach(function (s, i) {
+    var section = document.body.appendChild(el("section", "scene"));
+    section.style.zIndex = String(i + 1);
+    var stage = section.appendChild(el("div", "stage"));
+    (SCENES[s.type] || function () {})(s, stage);
+
+    // On screen from start to end (end = next scene's start + overlap).
+    tl.set(section, { visibility: "visible" }, s.start);
+    if (i > 0) {
+      // Rise in over the previous scene during the overlap.
+      var overlap = Math.max(0.01, D.scenes[i - 1].end - s.start);
+      tl.fromTo(stage, { y: 1080 }, { y: 0, duration: overlap, ease: "power3.inOut" }, s.start);
+    }
+    if (s.end < D.duration) tl.set(section, { visibility: "hidden" }, s.end);
+  });
+  tl.set({}, {}, D.duration);
+
+  var paint = function () {
+    counters.forEach(function (c) { c.el.textContent = String(Math.round(c.v)); });
+  };
+  window.__mg = {
+    duration: D.duration,
+    seek: function (t) {
+      tl.seek(t, false);
+      paint();
+      document.getElementById("tc").textContent = "t=" + t.toFixed(3) + " f=" + Math.round(t * D.fps);
+    },
+  };
+  window.__mg.seek(0);
+})();
+</script>
+</body>
+</html>

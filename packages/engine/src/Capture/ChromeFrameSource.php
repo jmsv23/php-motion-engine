@@ -142,6 +142,13 @@ JS;
         return $jpeg;
     }
 
+    public function frames(array $times): \Generator
+    {
+        foreach ($times as $i => $t) {
+            yield $i => $this->frameAt($t);
+        }
+    }
+
     public function close(): void
     {
         $this->page = null;

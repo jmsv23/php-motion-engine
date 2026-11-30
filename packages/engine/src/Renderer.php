@@ -6,6 +6,7 @@ namespace JmFenixDev\MotionEngine;
 
 use JmFenixDev\MotionEngine\Capture\ChromeFrameSource;
 use JmFenixDev\MotionEngine\Capture\FrameSource;
+use JmFenixDev\MotionEngine\Capture\ParallelFrameSource;
 use JmFenixDev\MotionEngine\Encode\FfmpegEncoder;
 use JmFenixDev\MotionEngine\Exception\RenderException;
 
@@ -28,7 +29,9 @@ final class Renderer
     {
         $this->frameSourceFactory = $frameSourceFactory !== null
             ? \Closure::fromCallable($frameSourceFactory)
-            : static fn (RenderOptions $o): FrameSource => new ChromeFrameSource($o);
+            : static fn (RenderOptions $o): FrameSource => $o->workers > 1
+                ? new ParallelFrameSource($o)
+                : new ChromeFrameSource($o);
     }
 
     /**
@@ -59,13 +62,14 @@ final class Renderer
 
             $encoder->start($outputPath, $duration);
             $encoding = true;
-            for ($i = 0; $i < $frames; $i++) {
-                $t0 = microtime(true);
-                $jpeg = $source->frameAt($i / $options->fps);
+            $times = array_map(static fn (int $i): float => $i / $options->fps, range(0, $frames - 1));
+            $t0 = microtime(true);
+            foreach ($source->frames($times) as $i => $jpeg) {
                 $t1 = microtime(true);
                 $encoder->write($jpeg);
                 $captureSeconds += $t1 - $t0;
-                $writeSeconds += microtime(true) - $t1;
+                $t0 = microtime(true);
+                $writeSeconds += $t0 - $t1;
                 if ($options->onProgress !== null) {
                     ($options->onProgress)($i + 1, $frames);
                 }

@@ -1,0 +1,49 @@
+{
+  "$schema": "../../schema/composition.schema.json",
+  "version": 1,
+  "page": "page",
+  "fps": 30,
+  "timing": { "lead": 0.35, "gap": 0.45, "overlap": 0.5, "tail": 0.5 },
+  "scenes": [
+    {
+      "id": "title",
+      "type": "title",
+      "narration": "This video was rendered by PHP, one frame at a time.",
+      "audio": "audio/01-title.m4a",
+      "cues": { "highlight": "PHP" },
+      "fields": { "kicker": "php-motion-engine", "words": ["Rendered", "in", "PHP"], "em": "PHP" }
+    },
+    {
+      "id": "frames",
+      "type": "number",
+      "narration": "Every second holds thirty frames, and each one is seeked, captured and encoded on its own.",
+      "audio": "audio/02-number.m4a",
+      "cues": { "count": "thirty", "label": "seeked" },
+      "fields": { "value": 30, "label": "frames every second" }
+    },
+    {
+      "id": "pipeline",
+      "type": "steps",
+      "narration": "First the engine seeks the timeline. Then Chrome captures a screenshot. Finally, ffmpeg encodes the video.",
+      "audio": "audio/03-steps.m4a",
+      "cues": { "step1": "seeks", "step2": "captures", "step3": "encodes" },
+      "fields": { "title": "How a frame is made", "items": ["Seek the timeline", "Capture a screenshot", "Encode the video"] }
+    },
+    {
+      "id": "takeaway",
+      "type": "takeaway",
+      "narration": "Same composition in, same video out. Every single time.",
+      "audio": "audio/04-takeaway.m4a",
+      "cues": { "stamp": "every single time" },
+      "fields": { "text": "Same input, same video.", "stamp": "Deterministic" }
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "duration": 2.5,
+      "fields": { "name": "php-motion-engine" }
+    }
+  ],
+  "music": { "file": "music-bed.m4a", "gain": -14, "duck": true, "fadeIn": 1.5, "fadeOut": 2.5 },
+  "captions": { "maxLineChars": 42, "maxLines": 2 }
+}

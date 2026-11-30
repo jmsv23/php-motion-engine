@@ -24,6 +24,7 @@ final class RenderOptions
      * @param bool $waitAnimationFrame Wait one requestAnimationFrame after each seek
      *   (needed only when the page paints on rAF, e.g. canvas/WebGL; costs ~16 ms/frame).
      * @param (\Closure(int, int): void)|null $onProgress Called after each frame with (frame, total).
+     * @param int $workers Chrome processes capturing in parallel (1 = in-process, no workers).
      */
     public function __construct(
         public readonly int $width = 1920,
@@ -39,6 +40,7 @@ final class RenderOptions
         public readonly int $readyTimeoutMs = 15000,
         public readonly bool $waitAnimationFrame = false,
         public readonly ?\Closure $onProgress = null,
+        public readonly int $workers = 1,
     ) {
         if ($width < 2 || $height < 2 || $width % 2 !== 0 || $height % 2 !== 0) {
             throw new \InvalidArgumentException('Width and height must be even numbers of at least 2 (yuv420p).');
@@ -49,9 +51,38 @@ final class RenderOptions
         if ($duration !== null && $duration <= 0) {
             throw new \InvalidArgumentException('duration must be positive.');
         }
+        if ($workers < 1 || $workers > 64) {
+            throw new \InvalidArgumentException('workers must be between 1 and 64.');
+        }
         if ($jpegQuality < 1 || $jpegQuality > 100) {
             throw new \InvalidArgumentException('jpegQuality must be between 1 and 100.');
         }
+    }
+
+    /**
+     * A progress callback that prints "frame n/N (p%)" to a terminal stream:
+     * one updating line on a TTY, a line every 10% otherwise (logs, CI).
+     *
+     * @param resource $stream
+     * @return \Closure(int, int): void
+     */
+    public static function cliProgress($stream): \Closure
+    {
+        $isTty = function_exists('posix_isatty') && @posix_isatty($stream);
+        $lastPercent = -1;
+        return static function (int $frame, int $total) use ($stream, $isTty, &$lastPercent): void {
+            $percent = intdiv($frame * 100, $total);
+            if ($percent === $lastPercent && $frame !== $total) {
+                return;
+            }
+            $lastPercent = $percent;
+            $line = sprintf('frame %d/%d (%d%%)', $frame, $total, $percent);
+            if ($isTty) {
+                fwrite($stream, "\r" . $line . ($frame === $total ? "\n" : ''));
+            } elseif ($percent % 10 === 0) {
+                fwrite($stream, $line . "\n");
+            }
+        };
     }
 
     /**

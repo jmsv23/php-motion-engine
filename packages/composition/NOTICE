@@ -1,0 +1,10 @@
+php-motion-composition
+Copyright 2026 Jose Manuel Santibañez (jmsv23)
+https://github.com/jmsv23/php-motion-composition
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The example in examples/composition/ bundles GSAP
+(examples/composition/page/lib/gsap.min.js), which is not covered by this license
+and is distributed under GSAP's own terms:
+https://gsap.com/standard-license

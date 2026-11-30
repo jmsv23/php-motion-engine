@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php: ${{ matrix.php }}
+          coverage: none
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      # The runner image ships Google Chrome; the integration tests find it via CHROME_PATH.
+      - name: Locate Chrome
+        run: echo "CHROME_PATH=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+
+      - run: composer install --no-interaction --no-progress
+
+      - run: composer analyse
+
+      # The engine must install and pass its tests without the composition package.
+      - name: Engine on its own
+        working-directory: packages/engine
+        run: |
+          composer install --no-interaction --no-progress
+          composer test
+
+      - name: Both packages from the monorepo
+        run: composer test

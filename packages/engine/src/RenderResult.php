@@ -26,4 +26,21 @@ final class RenderResult
     {
         return $this->elapsedSeconds > 0 ? $this->frames / $this->elapsedSeconds : 0.0;
     }
+
+    /**
+     * Two-line human summary for CLIs and logs.
+     */
+    public function summary(): string
+    {
+        return sprintf(
+            "%s\n  %d frames, %.3fs of video in %.1fs (%.1f frames/s; capture %.1fs, encoder writes %.1fs)",
+            $this->outputPath,
+            $this->frames,
+            $this->duration,
+            $this->elapsedSeconds,
+            $this->framesPerSecond(),
+            $this->captureSeconds,
+            $this->encodeWriteSeconds,
+        );
+    }
 }

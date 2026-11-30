@@ -1,9 +1,10 @@
-php-motion-engine
+php-motion
 Copyright 2026 Jose Manuel Santibañez (jmsv23)
-https://github.com/jmsv23/php-motion-engine
+https://github.com/jmsv23/php-motion
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-The example in examples/hello/ bundles GSAP (examples/hello/lib/gsap.min.js),
+The examples in packages/engine/examples/hello/ and
+packages/composition/examples/composition/ bundle GSAP (lib/gsap.min.js in each),
 which is not covered by this license and is distributed under GSAP's own terms:
 https://gsap.com/standard-license

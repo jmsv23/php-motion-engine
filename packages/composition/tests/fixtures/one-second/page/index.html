@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 320px; height: 180px; overflow: hidden; font: 700 40px/180px sans-serif; text-align: center; }
+</style>
+</head>
+<body>
+<div id="label"></div>
+<script>
+  // Plain JS, no library: each scene paints its own colour while it is on screen.
+  var D = window.__mgData;
+  var COLORS = { a: "#d62828", b: "#1d4ed8" };
+  window.__mg = {
+    duration: D.duration,
+    seek: function (t) {
+      var current = D.scenes.filter(function (s) { return t >= s.start; }).pop();
+      document.body.style.background = COLORS[current.id];
+      document.getElementById("label").textContent = current.id + " " + t.toFixed(2);
+    },
+  };
+</script>
+</body>
+</html>

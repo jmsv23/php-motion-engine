@@ -22,6 +22,17 @@ interface FrameSource
     public function frameAt(float $seconds): string;
 
     /**
+     * Yields the frames for $times in order, as JPEG bytes.
+     *
+     * Implementations may capture ahead (in parallel) since they know the
+     * whole schedule; the yielded order always matches $times.
+     *
+     * @param list<float> $times Seconds.
+     * @return \Generator<int, string>
+     */
+    public function frames(array $times): \Generator;
+
+    /**
      * Releases the browser. Safe to call more than once.
      */
     public function close(): void;

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jmsv23/php-motion-engine/schema/composition.schema.json",
+  "title": "php-motion-engine composition",
+  "description": "Scenes, narration clips, music and captions for one video. Relative paths resolve against the composition file. CompositionLoader is the authority; this schema mirrors it for editors.",
+  "type": "object",
+  "required": ["version", "page", "scenes"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "page": {
+      "type": "string",
+      "description": "Bundle directory with index.html, or an HTML file. It receives window.__mgData (see Timeline::pageData) and must define window.__mg = { duration, seek(t) }."
+    },
+    "width": { "type": "integer", "minimum": 2, "maximum": 7680, "multipleOf": 2, "default": 1920 },
+    "height": { "type": "integer", "minimum": 2, "maximum": 7680, "multipleOf": 2, "default": 1080 },
+    "fps": { "type": "integer", "minimum": 1, "maximum": 120, "default": 30 },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Seconds. A scene with audio lasts lead + clip + gap; it stays visible `overlap` into the next scene.",
+      "properties": {
+        "lead": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.3, "description": "Silence before the narration (lets the transition land)." },
+        "gap": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.4, "description": "Silence after the narration before the next scene." },
+        "overlap": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.5, "description": "How long a scene stays on screen under the next one." },
+        "tail": { "type": "number", "minimum": 0, "maximum": 30, "default": 1.0, "description": "Hold after the last scene." },
+        "minScene": { "type": "number", "minimum": 0, "maximum": 60, "default": 1.5, "description": "Shortest scene window." }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$", "description": "Unique within the composition." },
+          "type": { "type": "string", "minLength": 1, "description": "Free-form; the page decides what each type looks like." },
+          "narration": { "type": "string", "minLength": 1, "description": "What the clip says. Captions and cue times come from it. Required with audio." },
+          "audio": { "type": "string", "description": "This scene's narration clip, loudness-normalised (about -16 LUFS)." },
+          "duration": { "type": "number", "minimum": 0.01, "maximum": 600, "description": "Minimum scene length in seconds. Required without audio." },
+          "cues": {
+            "type": "object",
+            "additionalProperties": { "type": "string", "minLength": 1 },
+            "description": "Cue name => a word or phrase of the narration. The page receives the estimated time it is spoken."
+          },
+          "fields": { "type": "object", "description": "Passed to the page untouched." }
+        },
+        "anyOf": [{ "required": ["audio", "narration"] }, { "required": ["duration"] }]
+      }
+    },
+    "music": {
+      "type": ["object", "null"],
+      "required": ["file"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "description": "Looped or trimmed to the video length." },
+        "gain": { "type": "number", "minimum": -60, "maximum": 0, "default": -14, "description": "Bed loudness relative to the voice (-16 LUFS), in LU." },
+        "duck": { "type": "boolean", "default": true, "description": "Compress the bed while the narration speaks." },
+        "fadeIn": { "type": "number", "minimum": 0, "maximum": 30, "default": 1.5 },
+        "fadeOut": { "type": "number", "minimum": 0, "maximum": 30, "default": 2.0 }
+      }
+    },
+    "captions": {
+      "oneOf": [
+        { "type": "boolean" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "maxLineChars": { "type": "integer", "minimum": 10, "maximum": 200, "default": 42 },
+            "maxLines": { "type": "integer", "minimum": 1, "maximum": 4, "default": 2 }
+          }
+        }
+      ],
+      "default": true,
+      "description": "WebVTT written next to the MP4 (same name, .vtt)."
+    },
+    "lint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ignore": { "type": "array", "items": { "type": "string" }, "description": "Globs relative to the page directory; *.min.js and *.min.css are always skipped." }
+      }
+    }
+  }
+}
