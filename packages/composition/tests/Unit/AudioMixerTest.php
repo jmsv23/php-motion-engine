@@ -97,4 +97,24 @@ final class AudioMixerTest extends TestCase
         self::assertNull((new AudioMixer())->command($timeline, '/out.wav'));
         self::assertFalse((new AudioMixer())->mix($timeline, '/out.wav'));
     }
+
+    public function testNarrationIsMeasuredAndBroughtToTheVoiceTarget(): void
+    {
+        $timeline = self::timeline([new Scene('a', narration: 'x', audio: '/a.m4a')], new Music('/bed.m4a'));
+
+        $measure = self::filter((array) (new AudioMixer())->measureCommand($timeline));
+        self::assertStringEndsWith('[voice]ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-[m]', $measure);
+        self::assertNull((new AudioMixer())->measureCommand(self::timeline([new Scene('a', duration: 3.0)], null)));
+
+        self::assertSame(-21.2, AudioMixer::lastLoudness("frame:1\nlavfi.r128.I=-70.0\nframe:2\nlavfi.r128.I=-21.2\n"));
+        self::assertNull(AudioMixer::lastLoudness('lavfi.r128.I=-70.0'), 'Silence: nothing to correct.');
+        self::assertNull(AudioMixer::lastLoudness(''));
+        self::assertSame(15.0, AudioMixer::clampGain(40.0));
+        self::assertSame(-15.0, AudioMixer::clampGain(-40.0));
+
+        $gained = self::filter((array) (new AudioMixer())->command($timeline, '/out.wav', 5.2));
+        self::assertStringContainsString(',volume=5.2dB[voice]', $gained);
+        $unchanged = self::filter((array) (new AudioMixer())->command($timeline, '/out.wav', 0.01));
+        self::assertStringNotContainsString('volume=', $unchanged);
+    }
 }

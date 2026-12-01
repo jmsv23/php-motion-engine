@@ -10,6 +10,7 @@
  *   data-out="fade" data-out-at="7.9"                              exit preset
  *   data-fx='[{"at":4,"dur":0.6,"from":{},"to":{"x":30},"ease":"power2.inOut"}]'
  *   data-count='{"at":2,"dur":1.2,"from":0,"to":95,"dec":0,"prefix":"","suffix":"%"}'
+ *   data-fit="360"   box at most 360 px tall: its .headline (or the box) shrinks to fit
  *
  * A scene type can ship a factory (scene.js) for motion the attributes can't
  * express: MotionKit.register("type", function (k) { ... }) runs once per
@@ -144,6 +145,22 @@
     });
   };
 
+  // Shrink text that doesn't fit its box (a long title on a card). Runs once,
+  // after the fonts load, so it measures the real glyphs; layout ignores the
+  // timeline's transforms and visibility, so every scene can be measured now.
+  var fit = function () {
+    root.querySelectorAll("[data-fit]").forEach(function (box) {
+      var max = num(box.getAttribute("data-fit"), 0);
+      var text = box.querySelector(".headline") || box;
+      var size = parseFloat(getComputedStyle(text).fontSize);
+      var min = size * 0.5;
+      while (max > 0 && box.offsetHeight > max && size > min) {
+        size *= 0.95;
+        text.style.fontSize = size.toFixed(1) + "px";
+      }
+    });
+  };
+
   // Load every declared font face (hidden scenes might not trigger it), then
   // wait for images to decode, so frame 0 already has the final glyphs.
   var faces = [];
@@ -153,7 +170,7 @@
   window.__mg = {
     duration: D.duration,
     timeline: tl,
-    ready: Promise.all(faces.concat(images)),
+    ready: Promise.all(faces.concat(images)).then(fit),
     seek: function (t) {
       tl.seek(t, false);
       paint();

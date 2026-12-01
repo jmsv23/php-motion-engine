@@ -1,5 +1,5 @@
 {
-  "doc": "One number shown huge: it is on screen from the start and counts up when the voice says it (cue \"value\"). Or a short text instead of a number. A label under it and an optional chip.",
+  "doc": "One number shown huge: the label shows first, the number enters just before the voice says it (cue \"value\") and counts up. Or a short text instead of a number. A label under it and an optional chip.",
   "ground": "accent",
   "fields": {
     "value": { "type": "number", "doc": "The number; counts up from \"from\"" },

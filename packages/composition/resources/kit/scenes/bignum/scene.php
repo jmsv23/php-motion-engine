@@ -3,7 +3,9 @@
 $value = $x->f('value');
 $numeric = is_int($value) || is_float($value);
 $t = $x->cue('value', 0.2);
-$enter = min($t, $x->s + 0.3);
+// The label comes first; the number enters just before the voice says it, so
+// a late cue doesn't leave a zero on screen for seconds.
+$enter = max($x->s + 0.3, $t - 0.4);
 $prefix = (string) $x->f('prefix', '');
 $suffix = (string) $x->f('suffix', '');
 $dec = (int) $x->f('dec', 0);

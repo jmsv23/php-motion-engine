@@ -13,13 +13,20 @@ use JmFenixDev\MotionComposition\Timing\Timeline;
  *
  * The bed is looped to cover the video, normalised to VOICE_LUFS + gain,
  * faded in and out, and (with duck) compressed by the narration through
- * sidechaincompress, about 18 dB of reduction while someone speaks. Narration
- * clips are expected to be loudness-normalised already (around VOICE_LUFS).
+ * sidechaincompress, about 18 dB of reduction while someone speaks.
+ *
+ * The narration is measured first (integrated loudness of all clips in place)
+ * and one fixed gain brings it to VOICE_LUFS, so the bed sits where its gain
+ * says whatever level the TTS delivered, and the dynamics of the voice are
+ * untouched. Clips already at VOICE_LUFS get (about) no gain.
  */
 final class AudioMixer
 {
-    /** Loudness the narration is assumed to have; the music gain is relative to it. */
+    /** Loudness the narration is brought to; the music gain is relative to it. */
     public const VOICE_LUFS = -16.0;
+
+    /** Largest correction applied to the narration, in dB either way. */
+    public const MAX_VOICE_GAIN = 15.0;
 
     private const FORMAT = 'aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo';
 
@@ -35,7 +42,7 @@ final class AudioMixer
      */
     public function mix(Timeline $timeline, string $wavPath): bool
     {
-        $command = $this->command($timeline, $wavPath);
+        $command = $this->command($timeline, $wavPath, $this->voiceGain($timeline));
         if ($command === null) {
             return false;
         }
@@ -44,37 +51,72 @@ final class AudioMixer
     }
 
     /**
-     * Builds the ffmpeg command, or null when there is nothing to mix.
+     * The gain that brings the narration to VOICE_LUFS, in dB (0 without narration).
+     */
+    public function voiceGain(Timeline $timeline): float
+    {
+        $command = $this->measureCommand($timeline);
+        if ($command === null) {
+            return 0.0;
+        }
+        $loudness = self::lastLoudness(Process::run($command, 'ffmpeg (narration loudness)'));
+        return $loudness === null ? 0.0 : self::clampGain(self::VOICE_LUFS - $loudness);
+    }
+
+    /**
+     * Command printing the narration's running integrated loudness to stdout,
+     * or null without narration.
      *
      * @return list<string>|null
      */
-    public function command(Timeline $timeline, string $wavPath): ?array
+    public function measureCommand(Timeline $timeline): ?array
+    {
+        [$inputs, $filters] = $this->voiceBus($timeline);
+        if ($filters === []) {
+            return null;
+        }
+        $filters[] = '[voice]ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-[m]';
+        return [
+            $this->ffmpegBinary, '-hide_banner', '-loglevel', 'error', '-nostdin',
+            ...$inputs,
+            '-filter_complex', implode(';', $filters),
+            '-map', '[m]', '-f', 'null', '-',
+        ];
+    }
+
+    /**
+     * The last "lavfi.r128.I=" value ffmpeg printed (the whole narration's loudness).
+     */
+    public static function lastLoudness(string $output): ?float
+    {
+        if (preg_match_all('/lavfi\.r128\.I=(-?[0-9.]+)/', $output, $m) === 0 || $m[1] === []) {
+            return null;
+        }
+        $value = (float) end($m[1]);
+        // -70 is ebur128's floor: silence, nothing to correct.
+        return $value <= -69.9 ? null : $value;
+    }
+
+    public static function clampGain(float $gain): float
+    {
+        return max(-self::MAX_VOICE_GAIN, min(self::MAX_VOICE_GAIN, $gain));
+    }
+
+    /**
+     * Builds the ffmpeg command, or null when there is nothing to mix.
+     *
+     * @param float $voiceGain dB applied to the narration (see voiceGain()).
+     * @return list<string>|null
+     */
+    public function command(Timeline $timeline, string $wavPath, float $voiceGain = 0.0): ?array
     {
         $total = self::num($timeline->duration);
-        $inputs = [];
-        $filters = [];
-        $voices = [];
-        foreach ($timeline->scenes as $scene) {
-            if ($scene->scene->audio === null || $scene->voiceStart === null) {
-                continue;
-            }
-            $k = count($inputs) / 2;
-            array_push($inputs, '-i', $scene->scene->audio);
-            $delay = (int) round($scene->voiceStart * 1000);
-            $filters[] = sprintf('[%d:a]%s,adelay=delays=%d:all=1[v%d]', $k, self::FORMAT, $delay, $k);
-            $voices[] = sprintf('[v%d]', $k);
-        }
+        [$inputs, $filters] = $this->voiceBus($timeline, $voiceGain);
+        $voices = $filters;
 
         $music = $timeline->composition->music;
         if ($voices === [] && $music === null) {
             return null;
-        }
-
-        if ($voices !== []) {
-            $filters[] = count($voices) === 1
-                ? $voices[0] . 'anull[vmix]'
-                : implode('', $voices) . sprintf('amix=inputs=%d:normalize=0:duration=longest[vmix]', count($voices));
-            $filters[] = sprintf('[vmix]apad=whole_dur=%s,atrim=0:%s[voice]', $total, $total);
         }
 
         if ($music !== null) {
@@ -123,6 +165,39 @@ final class AudioMixer
             '-map', '[out]', '-t', $total, '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2',
             $wavPath,
         ];
+    }
+
+    /**
+     * Inputs and filters ending in [voice]: every clip at its voice start,
+     * summed and padded to the video length. Empty without narration.
+     *
+     * @return array{list<string>, list<string>}
+     */
+    private function voiceBus(Timeline $timeline, float $gain = 0.0): array
+    {
+        $total = self::num($timeline->duration);
+        $inputs = [];
+        $filters = [];
+        $voices = [];
+        foreach ($timeline->scenes as $scene) {
+            if ($scene->scene->audio === null || $scene->voiceStart === null) {
+                continue;
+            }
+            $k = count($inputs) / 2;
+            array_push($inputs, '-i', $scene->scene->audio);
+            $delay = (int) round($scene->voiceStart * 1000);
+            $filters[] = sprintf('[%d:a]%s,adelay=delays=%d:all=1[v%d]', $k, self::FORMAT, $delay, $k);
+            $voices[] = sprintf('[v%d]', $k);
+        }
+        if ($voices === []) {
+            return [[], []];
+        }
+        $filters[] = count($voices) === 1
+            ? $voices[0] . 'anull[vmix]'
+            : implode('', $voices) . sprintf('amix=inputs=%d:normalize=0:duration=longest[vmix]', count($voices));
+        $volume = abs($gain) >= 0.05 ? sprintf(',volume=%sdB', self::num(round($gain, 2))) : '';
+        $filters[] = sprintf('[vmix]apad=whole_dur=%s,atrim=0:%s%s[voice]', $total, $total, $volume);
+        return [$inputs, $filters];
     }
 
     private static function num(float $value): string

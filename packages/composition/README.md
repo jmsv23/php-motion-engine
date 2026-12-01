@@ -66,7 +66,8 @@ What happens to it:
 - **Audio.** Clips are placed at their voice start (`adelay` + `amix`). The bed
   loops to the video length, is normalised to −16 LUFS + `gain`, faded in/out and
   ducked by the voice (`sidechaincompress`, about 6–10 dB of extra reduction while
-  someone speaks). Narration clips should already be around −16 LUFS.
+  someone speaks). The narration is measured first and one fixed gain (at most
+  ±15 dB) brings it to −16 LUFS, so clips from any TTS land at the same level.
 - **Captions.** WebVTT next to the MP4 (`out.vtt`). One cue per sentence; long
   sentences split into balanced cues of at most `maxLines` × `maxLineChars`.
 
@@ -110,7 +111,9 @@ cues), `scene.php` (the template: HTML with `$x`, a `SceneContext`, in scope),
 optional `scene.js` (a GSAP factory, `MotionKit.register(type, fn)`) and
 `scene.css`. Templates are plain PHP; times are baked into `data-in`/`data-at`,
 `data-fx`, `data-count` attributes and the kit runtime builds one paused GSAP
-timeline from them. Field values are validated against the schema (text
+timeline from them. `data-fit="<px>"` on a box shrinks its `.headline` (or the
+box's own text) once the fonts load until the box is at most that tall — the
+chapter title uses it so a long title never runs off the frame. Field values are validated against the schema (text
 lengths, enums, icons from the set, image files, list sizes) before anything
 renders. Add or replace scene types with `sceneDirs`.
 

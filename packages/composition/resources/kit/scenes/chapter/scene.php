@@ -12,7 +12,7 @@ $top = $n !== null ? 640 : 380;
 <?php if ($n !== null): ?>
 <div style="position:absolute;left:120px;top:150px;font-family:var(--display);font-weight:var(--wd);font-size:520px;line-height:.8;letter-spacing:-.06em;color:transparent;-webkit-text-stroke:10px var(--fg)" <?= $x->a('slam', $t + 0.45) ?>><?= $x->e($n) ?></div>
 <?php endif; ?>
-<div style="position:absolute;left:150px;top:<?= $top ?>px;width:<?= $art !== '' ? 1300 : 1650 ?>px">
+<div style="position:absolute;left:150px;top:<?= $top ?>px;width:<?= $art !== '' ? 1300 : 1650 ?>px" data-fit="<?= 1080 - $top - 80 ?>">
   <?php if ($x->f('kicker') !== null): ?>
   <div class="kicker" style="margin-bottom:18px" <?= $x->a('blur', $t + 0.6) ?>><?= $x->e($x->f('kicker')) ?></div>
   <?php endif; ?>
