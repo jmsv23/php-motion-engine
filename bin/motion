@@ -1,0 +1,101 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use JmFenixDev\MotionEngine\Capture\CaptureWorker;
+use JmFenixDev\MotionEngine\Exception\RenderException;
+use JmFenixDev\MotionEngine\RenderOptions;
+use JmFenixDev\MotionEngine\Renderer;
+
+$autoloaders = [
+    getenv('MOTION_AUTOLOAD') ?: null,          // set by ParallelFrameSource for its workers
+    $GLOBALS['_composer_autoload_path'] ?? null, // run through vendor/bin
+    __DIR__ . '/../vendor/autoload.php',         // this package installed on its own
+    __DIR__ . '/../../../vendor/autoload.php',   // monorepo root
+    __DIR__ . '/../../../autoload.php',          // installed in vendor/jmfenixdev/
+];
+foreach ($autoloaders as $autoloader) {
+    if ($autoloader !== null && is_file($autoloader)) {
+        require $autoloader;
+        break;
+    }
+}
+if (!class_exists(Renderer::class)) {
+    fwrite(STDERR, "Could not find the Composer autoloader. Run composer install.\n");
+    exit(1);
+}
+
+const USAGE = <<<'TXT'
+Usage:
+  motion render <page> <out.mp4> [options]
+
+  <page>  A bundle directory with index.html, an .html file, or a URL.
+          The page must define window.__mg = { duration, seek(t) }.
+
+Options:
+  --audio=<file>       Audio track to mux under the video.
+  --duration=<sec>     Override window.__mg.duration.
+  --workers=<n>        Chrome processes capturing in parallel (default 1).
+  --fps=<n>            Frames per second (default 30).
+  --width=<px>         Frame width (default 1920).
+  --height=<px>        Frame height (default 1080).
+  --quality=<1-100>    JPEG quality of captured frames (default 92).
+  --crf=<n>            x264 CRF (default 20).
+  --preset=<name>      x264 preset (default medium).
+  --chrome=<path>      Chrome/Chromium binary (default $CHROME_PATH or chromium).
+  --ffmpeg=<path>      ffmpeg binary (default ffmpeg).
+  --raf                Wait one requestAnimationFrame per frame (canvas/WebGL pages).
+
+TXT;
+
+$positional = [];
+$opts = [];
+foreach (array_slice($argv, 1) as $arg) {
+    if (str_starts_with($arg, '--')) {
+        [$name, $value] = array_pad(explode('=', substr($arg, 2), 2), 2, 'true');
+        $opts[$name] = $value;
+    } else {
+        $positional[] = $arg;
+    }
+}
+
+if (($positional[0] ?? null) === 'worker') {
+    exit(CaptureWorker::run(STDIN, STDOUT));
+}
+
+if (isset($opts['help']) || ($positional[0] ?? null) !== 'render' || count($positional) !== 3) {
+    fwrite(isset($opts['help']) ? STDOUT : STDERR, USAGE);
+    exit(isset($opts['help']) ? 0 : 1);
+}
+[, $page, $out] = $positional;
+
+$known = ['audio', 'duration', 'workers', 'fps', 'width', 'height', 'quality', 'crf', 'preset', 'chrome', 'ffmpeg', 'raf'];
+foreach (array_diff(array_keys($opts), $known) as $unknown) {
+    fwrite(STDERR, "Unknown option --$unknown\n\n" . USAGE);
+    exit(1);
+}
+
+try {
+    $options = new RenderOptions(
+        width: (int) ($opts['width'] ?? 1920),
+        height: (int) ($opts['height'] ?? 1080),
+        fps: (int) ($opts['fps'] ?? 30),
+        duration: isset($opts['duration']) ? (float) $opts['duration'] : null,
+        audioPath: $opts['audio'] ?? null,
+        jpegQuality: (int) ($opts['quality'] ?? 92),
+        crf: (int) ($opts['crf'] ?? 20),
+        preset: $opts['preset'] ?? 'medium',
+        chromeBinary: $opts['chrome'] ?? (getenv('CHROME_PATH') ?: 'chromium'),
+        ffmpegBinary: $opts['ffmpeg'] ?? 'ffmpeg',
+        waitAnimationFrame: isset($opts['raf']),
+        onProgress: RenderOptions::cliProgress(STDERR),
+        workers: (int) ($opts['workers'] ?? 1),
+    );
+    $result = (new Renderer())->render($page, $out, $options);
+} catch (RenderException | InvalidArgumentException $e) {
+    fwrite(STDERR, "\nRender failed: " . $e->getMessage() . "\n");
+    exit(1);
+}
+
+fwrite(STDOUT, $result->summary() . "\n");

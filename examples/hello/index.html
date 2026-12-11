@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>motion-engine hello</title>
+<!--
+  Minimal example: a title scene and a big-number scene adapted from the
+  fenix-animate "chapter" and "bignum" scene types, a "rise" transition between
+  them, and a timecode overlay so every frame shows the exact time the engine
+  seeked to.
+
+  Engine contract: window.__mg = { duration, seek(t) }. Nothing may animate on
+  its own clock (no CSS animation/transition, no Date.now()); GSAP runs paused.
+-->
+<style>
+  :root {
+    --paper: #f2f4f7; --ink: #111827; --accent: #4f46e5; --teal: #14b8a6; --mark: #fde047;
+    --display: "Liberation Sans", "Noto Sans", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+  body { font-family: var(--display); color: var(--ink); }
+  .scene { position: absolute; inset: 0; overflow: hidden; }
+  .stage { position: absolute; inset: 0; }
+  .s1 { background: var(--paper); }
+  .s2 { background: var(--accent); color: #fff; visibility: hidden; }
+  .wipe { position: absolute; left: -300px; top: -300px; width: 2520px; height: 1680px; transform: rotate(-8deg); }
+  .wipe div { position: absolute; inset: 0; }
+  .num {
+    position: absolute; left: 120px; top: 150px; font-weight: 900; font-size: 560px; line-height: .8;
+    letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 10px var(--ink);
+  }
+  .copy { position: absolute; left: 150px; top: 640px; width: 1650px; }
+  .kicker { font-size: 44px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 18px; }
+  .headline { font-size: 150px; font-weight: 900; line-height: .95; letter-spacing: -.03em; }
+  .w { display: inline-block; }
+  .em { position: relative; }
+  .mk { position: absolute; left: -10px; right: -10px; bottom: 8px; height: 46px; background: var(--mark); z-index: -1; transform-origin: left center; }
+  .badge { position: absolute; right: 170px; top: 170px; width: 320px; height: 320px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; }
+  .badge path { fill: none; stroke: var(--mark); stroke-width: 3; stroke-linejoin: round; }
+  .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .big { font-weight: 900; font-size: 430px; line-height: .9; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .sub { font-size: 76px; font-weight: 700; margin-top: 20px; }
+  .tc {
+    position: absolute; right: 24px; bottom: 20px; z-index: 99; font: 600 26px/1 "Liberation Mono", monospace;
+    color: #fff; background: rgba(0,0,0,.55); padding: 8px 12px; border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+
+<section class="scene s1" id="s1">
+  <div class="stage">
+    <div class="wipe">
+      <div id="w1" style="background: var(--ink)"></div>
+      <div id="w2" style="background: var(--teal)"></div>
+    </div>
+    <div class="num" id="chapNum">01</div>
+    <div class="copy">
+      <div class="kicker" id="kicker">Motion engine</div>
+      <h1 class="headline"><span class="w" id="h1">Rendered</span> <span class="w em" id="h2"><span class="mk" id="mk"></span>in&nbsp;PHP</span></h1>
+    </div>
+    <div class="badge" id="badge">
+      <svg viewBox="0 0 64 64" width="180" height="180" aria-hidden="true">
+        <path id="star" pathLength="1" d="M32 5l8 17 18 2-13 13 4 19-17-9-17 9 4-19L6 24l18-2z"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="scene s2" id="s2">
+  <div class="stage center" id="s2center">
+    <div class="big" id="big">0%</div>
+    <div class="sub"><span class="w" id="b1">of</span> <span class="w" id="b2">frames</span> <span class="w" id="b3">seeked,</span> <span class="w" id="b4">not&nbsp;played</span></div>
+  </div>
+</section>
+
+<div class="tc" id="tc">t=0.000 f=0</div>
+
+<script src="lib/gsap.min.js"></script>
+<script>
+(function () {
+  var DURATION = 6;
+  var FPS = 30;
+  var tl = gsap.timeline({ paused: true });
+  var $ = function (id) { return document.getElementById(id); };
+  var word = function (el, t) { tl.fromTo(el, { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.32, ease: "expo.out" }, t); };
+
+  // Scene 1: title (0 - 3.4s).
+  tl.fromTo($("w1"), { x: 0 }, { x: 2600, duration: 0.6, ease: "power3.in" }, 0.05);
+  tl.fromTo($("w2"), { x: 0 }, { x: 2600, duration: 0.6, ease: "power3.in" }, 0.18);
+  tl.fromTo($("chapNum"), { opacity: 0, scale: 2.6 }, { opacity: 1, scale: 1, duration: 0.34, ease: "power4.out" }, 0.45);
+  tl.fromTo($("kicker"), { opacity: 0, filter: "blur(14px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "power2.out" }, 0.6);
+  word($("h1"), 0.7);
+  word($("h2"), 0.76);
+  tl.fromTo($("mk"), { scaleX: 0 }, { scaleX: 1, duration: 0.26, ease: "power3.inOut" }, 0.82);
+  tl.fromTo($("badge"), { opacity: 0, scale: 0, rotation: -160 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.7, ease: "back.out(1.6)" }, 0.75);
+  tl.fromTo($("star"), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.9, ease: "power2.inOut" }, 1.0);
+
+  // Transition: scene 1 rises out, scene 2 rises in (3.4s).
+  tl.set($("s2"), { visibility: "visible" }, 3.4);
+  tl.fromTo($("s2"), { y: 1080 }, { y: 0, duration: 0.6, ease: "power3.inOut" }, 3.4);
+  tl.to($("s1"), { y: -1080, duration: 0.6, ease: "power3.inOut" }, 3.4);
+
+  // Scene 2: big number (3.4 - 6s) with a count-up driven by the timeline.
+  var counter = { v: 0 };
+  var paint = function () { $("big").textContent = Math.round(counter.v) + "%"; };
+  tl.fromTo($("big"), { opacity: 0, scale: 2.6 }, { opacity: 1, scale: 1, duration: 0.34, ease: "power4.out" }, 3.9);
+  tl.fromTo(counter, { v: 0 }, { v: 100, duration: 1.1, ease: "power2.out", onUpdate: paint }, 3.9);
+  ["b1", "b2", "b3", "b4"].forEach(function (id, i) { word($(id), 4.2 + i * 0.07); });
+  tl.fromTo($("s2center"), { scale: 1 }, { scale: 1.05, duration: 2.6, ease: "none" }, 3.4);
+  tl.set({}, {}, DURATION);
+
+  window.__mg = {
+    duration: DURATION,
+    seek: function (t) {
+      tl.seek(t, false);
+      paint();
+      $("tc").textContent = "t=" + t.toFixed(3) + " f=" + Math.round(t * FPS);
+    },
+  };
+  window.__mg.seek(0);
+})();
+</script>
+</body>
+</html>
